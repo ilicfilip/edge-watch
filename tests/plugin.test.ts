@@ -503,6 +503,27 @@ describe("MCP tools", () => {
 		expect(r.data.advice).toContain("most likely a scanner");
 	});
 
+	it("lookup_ray says when Edge Watch isn't connected, without calling Cloudflare", async () => {
+		const h = await makeHost();
+		const r = await call(h, "ray", { rayId: "a664123a9f520881-LJU" });
+		expect(r.data.error).toBe("not_connected");
+		expect(h.http.requests()).toHaveLength(0);
+	});
+
+	it("lookup_ray reports a revoked token and a miss in plain words", async () => {
+		const h = await makeHost();
+		await queueConnectOk(h);
+		await h.admin.submit("/settings", "connect", { apiToken: TOKEN }, { user: ADMIN });
+		h.http.clear();
+		await h.http.respond(`${API}/graphql`, invalidToken());
+		expect((await call(h, "ray", { rayId: "a664123a9f520881" })).data.error).toBe("token_revoked");
+
+		for (let i = 0; i < 3; i++) await h.http.respond(`${API}/graphql`, rayMiss());
+		const miss = await call(h, "ray", { rayId: "a664123a9f520881" });
+		expect(miss.data.found).toBe(false);
+		expect(miss.data.advice).toContain("samples requests");
+	});
+
 	it("refuses Authors, like the admin pages", async () => {
 		const h = await makeHost();
 		const r = await call(h, "summary", {}, AUTHOR);
