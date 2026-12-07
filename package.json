@@ -1,0 +1,64 @@
+{
+	"name": "emdash-plugin-edge-watch",
+	"version": "0.1.0",
+	"description": "Unofficial EmDash plugin: see what Cloudflare blocked on your site and why, with a read-only API token.",
+	"keywords": [
+		"emdash",
+		"emdash-plugin",
+		"cloudflare",
+		"waf",
+		"security"
+	],
+	"license": "MIT",
+	"author": "Filip Ilic (https://filip.ilic.sh)",
+	"homepage": "https://github.com/ilicfilip/edge-watch#readme",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/ilicfilip/edge-watch.git"
+	},
+	"bugs": {
+		"url": "https://github.com/ilicfilip/edge-watch/issues"
+	},
+	"private": true,
+	"type": "module",
+	"packageManager": "npm@11.11.0",
+	"main": "dist/index.mjs",
+	"exports": {
+		".": {
+			"import": "./dist/index.mjs",
+			"types": "./dist/index.d.mts"
+		},
+		"./sandbox": "./dist/plugin.mjs"
+	},
+	"files": [
+		"dist/*.mjs",
+		"dist/*.d.mts",
+		"dist/manifest.json",
+		"emdash-plugin.jsonc",
+		"docs/*.md",
+		"README.md",
+		"CHANGELOG.md",
+		"LICENSE"
+	],
+	"scripts": {
+		"validate": "emdash-plugin validate",
+		"build": "emdash-plugin build",
+		"dev": "emdash-plugin dev",
+		"typecheck": "tsc --noEmit",
+		"test": "emdash-plugin validate && vitest run",
+		"bundle": "emdash-plugin bundle",
+		"login": "emdash-plugin login",
+		"publish": "emdash-plugin publish",
+		"release:setup": "emdash-plugin release setup"
+	},
+	"peerDependencies": {
+		"emdash": ">=1.5.0"
+	},
+	"devDependencies": {
+		"@emdash-cms/plugin-cli": "0.13.9",
+		"@emdash-cms/plugin-test": "^0.2.6",
+		"emdash": "^1.0.0",
+		"typescript": "^5.9.0",
+		"vitest": "^4.1.0"
+	}
+}

@@ -1,0 +1,61 @@
+{
+	"$schema": "./node_modules/@emdash-cms/plugin-cli/schemas/emdash-plugin.schema.json",
+
+	"slug": "edge-watch",
+	"publisher": "did:plc:lwof66pzmsb42ciel2dr34gk",
+	"name": "Edge Watch",
+
+	"license": "MIT",
+	"author": { "name": "Filip Ilic", "url": "https://filip.ilic.sh" },
+	"security": { "url": "https://github.com/ilicfilip/edge-watch/security/advisories/new" },
+	"description": "Unofficial: see what Cloudflare blocked on your site and why, with a read-only token.",
+	"repo": "https://github.com/ilicfilip/edge-watch",
+	"keywords": ["cloudflare", "security", "firewall", "waf", "ray id"],
+
+	// Registry profile page. Each section is capped at 2000 characters.
+	"sections": {
+		"description": { "file": "docs/description.md" },
+		"installation": { "file": "docs/installation.md" },
+		"faq": { "file": "docs/faq.md" },
+		"changelog": { "file": "CHANGELOG.md" },
+		"security": { "file": "docs/security.md" }
+	},
+
+	// Trust contract. Only api.cloudflare.com, read-only token, no content access.
+	"capabilities": ["network:request"],
+	"allowedHosts": ["api.cloudflare.com"],
+	"storage": {},
+
+	"admin": {
+		"pages": [
+			{ "path": "/overview", "label": "Overview", "icon": "chart-line", "group": "Edge Watch" },
+			{ "path": "/checks", "label": "Checks", "icon": "shield-check", "group": "Edge Watch" },
+			{ "path": "/settings", "label": "Settings", "icon": "settings", "group": "Edge Watch" }
+		],
+		"widgets": [{ "id": "summary", "title": "Edge Watch", "size": "third" }],
+		// Declared so the host encrypts the token (AES-GCM, EMDASH_ENCRYPTION_KEY).
+		// Use the Edge Watch settings page: it validates the token before saving.
+		"settingsSchema": {
+			"apiToken": {
+				"type": "secret",
+				"label": "Cloudflare API token (read-only)",
+				"description": "Prefer Edge Watch → Settings, which checks the token before saving it."
+			},
+			"refreshMinutes": { "type": "number", "label": "Refresh every (minutes)", "default": 15, "min": 15, "max": 60 }
+		}
+	},
+
+	"release": {
+		"requires": { "env:emdash": ">=1.5.0" },
+		"artifacts": {
+			"icon": { "file": "docs/icon.png" },
+			"screenshots": [
+				{ "file": "docs/screenshots/overview.png" },
+				{ "file": "docs/screenshots/ray-lookup.png" },
+				{ "file": "docs/screenshots/checks.png" },
+				{ "file": "docs/screenshots/widget.png" },
+				{ "file": "docs/screenshots/settings.png" }
+			]
+		}
+	}
+}
