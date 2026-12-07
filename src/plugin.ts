@@ -357,8 +357,13 @@ const plugin: SandboxedPlugin = {
 		"plugin:activate": async (_event, ctx) => {
 			if (await ctx.kv.get(K.connection)) await schedule(ctx);
 		},
-		cron: async (event, ctx) => {
-			if (event.name === CRON_TASK) await refresh(ctx);
+		cron: {
+			// A refresh is 5 Cloudflare calls; the host's 5 s default timed out on a Pi
+			// (workerd runner, 2026-12-07). Stay under the sandbox's 30 s wall time.
+			timeout: 25_000,
+			handler: async (event, ctx) => {
+				if (event.name === CRON_TASK) await refresh(ctx);
+			},
 		},
 	},
 	routes: {
