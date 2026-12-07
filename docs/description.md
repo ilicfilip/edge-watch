@@ -13,7 +13,9 @@ Plus top paths, rules and countries, and the latest blocks with their Ray IDs.
 
 **Checks:** Cloudflare's own Security Insights findings in plain words, plus HTTPS and TLS settings and a few EmDash-specific checks. Statuses are words ("Needs a look", "Optional", "OK"), with no score.
 
-**Dashboard widget:** blocks in the last 24 hours and the number of checks that need a look.
+**Dashboard widget:** blocks in the last 24 hours and the number of checks that need a look. Administrators can hide a check that doesn't apply to the site.
+
+**MCP tools** (off until an Administrator enables them): `security_summary` and `lookup_ray`, so an AI assistant connected to your site can answer "why was I blocked?".
 
 Works on every Cloudflare plan, including Free. Edge Watch reads only; it can't change anything in Cloudflare.
 

@@ -4,6 +4,6 @@
 
 **The token.** Stored as an EmDash secret setting, encrypted with your site's `EMDASH_ENCRYPTION_KEY`. It is never shown again after saving, and never written to logs, pages or the cache. **Disconnect** removes it from the site; delete it in Cloudflare too.
 
-**Capabilities.** `network:request` to `api.cloudflare.com`. No content, media, user or comment access.
+**Capabilities.** `network:request` to `api.cloudflare.com`. No content, media, user or comment access. The MCP tools return the same read-only data as the admin pages and need the same role.
 
 **Reporting a vulnerability.** Please use [GitHub private vulnerability reporting](https://github.com/ilicfilip/edge-watch/security/advisories/new). Don't open a public issue.

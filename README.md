@@ -9,7 +9,8 @@ When an editor gets "Sorry, you have been blocked" while uploading an image, the
 - **Why was this blocked?** Paste a Ray ID and get the Cloudflare feature that blocked it, the part of your site it hit, and what to do if it was a mistake.
 - **What was blocked:** the last 7 days sorted into requests to the EmDash admin/login/API, probes for software you don't run, known attacks and the rest, with top paths, rules and countries.
 - **Checks:** Cloudflare's Security Insights in plain words, plus HTTPS/TLS and EmDash-specific checks, each linking to the right Cloudflare page.
-- **Dashboard widget:** blocks in the last 24 hours and checks that need a look.
+- **Dashboard widget:** blocks in the last 24 hours and checks that need a look. Administrators can hide checks that don't apply to the site.
+- **MCP tools** for AI assistants: `security_summary` and `lookup_ray`, read-only and off until an Administrator enables them.
 
 It only reads. Every change stays in Cloudflare's own dashboard.
 

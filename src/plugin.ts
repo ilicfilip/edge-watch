@@ -3,6 +3,8 @@ import type { PluginContext, SandboxedPlugin } from "emdash/plugin";
 
 import { AREAS, CfError, checkArea, type Fetch, listZones, looksLikeToken, lookupRay, matchZone, type Zone } from "./cf.js";
 import { parseRayId } from "./explain.js";
+import { z } from "zod";
+import { rayJson, summaryJson } from "./mcp.js";
 import { buildSnapshot } from "./refresh.js";
 import { type Connection, cronExpr, DEFAULT_REFRESH, getToken, K, type LastError, type Pending, type Snapshot } from "./state.js";
 import { adminOnlyPage, checksPage, errorBanner, overviewPage, type RayLookupView, settingsPage, widget } from "./ui.js";
@@ -195,12 +197,13 @@ async function onSavePrefs(ctx: PluginContext, values: Record<string, unknown>):
 // ---------- overview + widget ----------
 
 async function readCache(ctx: PluginContext) {
-	const [snap, connection, lastError] = await Promise.all([
+	const [snap, connection, lastError, hidden] = await Promise.all([
 		ctx.kv.get<Snapshot>(K.snapshot),
 		ctx.kv.get<Connection>(K.connection),
 		ctx.kv.get<LastError>(K.lastError),
+		ctx.kv.get<string[]>(K.hidden),
 	]);
-	return { snap, connection, lastError };
+	return { snap, connection, lastError, hidden: Array.isArray(hidden) ? hidden : [] };
 }
 
 async function onRefreshNow(ctx: PluginContext): Promise<BlockResponse> {
@@ -241,6 +244,7 @@ interface Interaction {
 	page?: string;
 	action_id?: string;
 	values?: Record<string, unknown>;
+	value?: unknown;
 }
 
 function parseInteraction(input: unknown): Interaction | null {
@@ -252,6 +256,23 @@ function parseInteraction(input: unknown): Interaction | null {
 		page: typeof i.page === "string" ? i.page : undefined,
 		action_id: typeof i.action_id === "string" ? i.action_id : undefined,
 		values: i.values && typeof i.values === "object" ? (i.values as Record<string, unknown>) : {},
+		value: i.value,
+	};
+}
+
+const CHECK_ID = /^[a-z0-9:_-]{1,100}$/;
+const MAX_HIDDEN = 50;
+
+/** Hide or show one check on the Checks page. Admin-only (it changes what everyone sees). */
+async function onToggleCheck(ctx: PluginContext, value: unknown, hide: boolean): Promise<BlockResponse> {
+	const c = await readCache(ctx);
+	const id = typeof value === "string" && CHECK_ID.test(value) ? value : null;
+	if (!id) return checksPage(c.snap, c.connection, true, c.hidden);
+	const next = hide ? [...new Set([...c.hidden, id])].slice(-MAX_HIDDEN) : c.hidden.filter((h) => h !== id);
+	await ctx.kv.set(K.hidden, next);
+	return {
+		...checksPage(c.snap, c.connection, true, next),
+		toast: { message: hide ? "Hidden. You can show it again under “Hidden on this site”." : "Shown again.", type: "success" },
 	};
 }
 
@@ -264,12 +285,15 @@ async function handleAdmin(input: unknown, ctx: PluginContext, canManage: boolea
 
 	if (i.page === "widget:summary") {
 		const c = await readCache(ctx);
-		return widget(c.snap, c.connection, c.lastError, canManage);
+		return widget(c.snap, c.connection, c.lastError, canManage, c.hidden);
 	}
 
 	if (i.page === "/checks") {
+		if (i.type === "block_action" && canManage && (i.action_id === "hide_check" || i.action_id === "unhide_check")) {
+			return onToggleCheck(ctx, i.value, i.action_id === "hide_check");
+		}
 		const c = await readCache(ctx);
-		return checksPage(c.snap, c.connection, canManage);
+		return checksPage(c.snap, c.connection, canManage, c.hidden);
 	}
 
 	if (i.page === "/settings") {
@@ -289,6 +313,43 @@ async function handleAdmin(input: unknown, ctx: PluginContext, canManage: boolea
 	if (i.type === "form_submit" && i.action_id === "lookup_ray") return onLookupRay(ctx, i.values ?? {}, canManage);
 	const c = await readCache(ctx);
 	return overviewPage(c.snap, c.connection, c.lastError, undefined, canManage);
+}
+
+// ---------- MCP tools (off until an Admin enables them) ----------
+
+async function mcpSummary(ctx: PluginContext) {
+	const c = await readCache(ctx);
+	return summaryJson(c.snap, c.connection, c.hidden);
+}
+
+async function mcpRay(ctx: PluginContext, input: unknown) {
+	const raw = input && typeof input === "object" ? (input as Record<string, unknown>).rayId : undefined;
+	const ray = typeof raw === "string" ? parseRayId(raw.trim().slice(0, 200)) : null;
+	if (!ray) return { error: "not_a_ray_id", advice: "A Ray ID is 16 letters and digits from the bottom of Cloudflare's block page, e.g. a664123a9f520881-LJU." };
+	const connection = await ctx.kv.get<Connection>(K.connection);
+	if (!connection) return { error: "not_connected", advice: "An administrator connects Edge Watch in Edge Watch → Settings." };
+	const t = await getToken(ctx);
+	if (!t) return { error: "token_revoked", advice: "The Cloudflare token is missing or revoked; an administrator replaces it in Edge Watch → Settings." };
+	try {
+		return rayJson(ray, await lookupRay(http(ctx), t.token, connection.zoneId, ray));
+	} catch (e) {
+		return { error: e instanceof CfError && e.kind === "unauthorized" ? "token_revoked" : errKind(e) };
+	}
+}
+
+/** JSON routes behind the MCP tools: never throw a raw error, log the kind only. */
+function jsonRoute(fn: (ctx: PluginContext, input: unknown) => Promise<unknown>) {
+	return {
+		permission: "plugins:read" as const,
+		handler: async (routeCtx: { input?: unknown }, ctx: PluginContext) => {
+			try {
+				return await fn(ctx, routeCtx.input);
+			} catch (e) {
+				ctx.log.error("mcp route failed", { kind: errKind(e) });
+				return { error: errKind(e) };
+			}
+		},
+	};
 }
 
 const plugin: SandboxedPlugin = {
@@ -313,6 +374,24 @@ const plugin: SandboxedPlugin = {
 					ctx.log.error("admin route failed", { kind: errKind(e) });
 					return { blocks: [errorBanner(errKind(e))] };
 				}
+			},
+		},
+		summary: jsonRoute((ctx) => mcpSummary(ctx)),
+		ray: jsonRoute((ctx, input) => mcpRay(ctx, input)),
+	},
+	mcp: {
+		tools: {
+			security_summary: {
+				description:
+					"What Cloudflare blocked on this site in the last 24 hours and 7 days, sorted by kind and path, plus the security checks (Cloudflare Security Insights, HTTPS/TLS, EmDash). Read-only, from Edge Watch's cache.",
+				route: "summary",
+				input: z.object({}),
+			},
+			lookup_ray: {
+				description:
+					"Explain why Cloudflare blocked one request: give the Ray ID from the block page ('Sorry, you have been blocked'). Returns which Cloudflare feature acted, the path, the part of the site and what to do. Read-only.",
+				route: "ray",
+				input: z.object({ rayId: z.string().max(200) }),
 			},
 		},
 	},

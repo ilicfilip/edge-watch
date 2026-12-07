@@ -19,5 +19,8 @@ One domain per site: the one the site runs on. If the token can see several, Edg
 **How many API calls does it make?**
 5 per refresh, plus up to 3 per Ray ID lookup. At the default 15 minutes that is about 480 a day, far below Cloudflare's limit of 1,200 per 5 minutes.
 
+**Can an AI assistant use it?**
+Yes, through your site's MCP endpoint: `security_summary` and `lookup_ray`. They are read-only, off until an Administrator enables Edge Watch's tools, and run with the caller's own role (Editor and up).
+
 **Why can Editors see it?**
 Editors are usually the ones who hit "you have been blocked". They can look up a Ray ID and see the overview, but only Administrators can connect, disconnect or change settings.

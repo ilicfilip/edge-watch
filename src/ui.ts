@@ -285,30 +285,39 @@ function dash(c: Connection, path: string): string {
 	return `https://dash.cloudflare.com/${encodeURIComponent(c.accountId)}/${encodeURIComponent(c.zoneName)}${path}`;
 }
 
-function checkRow(c: Check, conn: Connection): Record<string, unknown> {
+function checkRow(c: Check, conn: Connection, act?: { action_id: string; label: string }): Record<string, unknown> {
 	const link = c.link
 		? c.link.page
 			? { type: "link", label: c.link.label, target: { kind: "plugin-page", path: c.link.page } }
 			: { type: "link", label: c.link.label, target: { kind: "external", url: dash(conn, c.link.dash ?? "") } }
 		: "";
-	return { status: STATUS_LABEL[c.status], check: c.title, meaning: c.meaning, fix: link };
+	const row: Record<string, unknown> = { status: STATUS_LABEL[c.status], check: c.title, meaning: c.meaning, fix: link };
+	if (act) row.act = { type: "button", action_id: act.action_id, label: act.label, value: c.id, style: "secondary" };
+	return row;
 }
 
-const CHECK_COLUMNS = [
-	{ key: "status", label: "Status", format: "badge" as const },
-	{ key: "check", label: "Check" },
-	{ key: "meaning", label: "What it means" },
-	{ key: "fix", label: "", format: "element" as const },
-];
+function checkColumns(withAction: boolean) {
+	return [
+		{ key: "status", label: "Status", format: "badge" as const },
+		{ key: "check", label: "Check" },
+		{ key: "meaning", label: "What it means" },
+		{ key: "fix", label: "", format: "element" as const },
+		...(withAction ? [{ key: "act", label: "", format: "element" as const }] : []),
+	];
+}
 
-export function checksPage(snap: Snapshot | null, connection: Connection | null, canManage: boolean): BlockResponse {
+export function checksPage(snap: Snapshot | null, connection: Connection | null, canManage: boolean, hidden: string[] = []): BlockResponse {
 	if (!connection) return notConnected("Checks", canManage);
 	const blocks: Block[] = [{ type: "header", text: `Checks · ${connection.zoneName}` }];
 	if (!snap) {
 		blocks.push({ type: "empty", title: "No data yet", description: "The first refresh runs within a few minutes." });
 		return { blocks };
 	}
-	const checks = buildChecks(snap, connection);
+	const all = buildChecks(snap, connection);
+	const hiddenSet = new Set(hidden);
+	const checks = all.filter((c) => !hiddenSet.has(c.id));
+	const hiddenChecks = all.filter((c) => hiddenSet.has(c.id));
+	const hide = canManage ? { action_id: "hide_check", label: "Hide" } : undefined;
 	const open = checks.filter((c) => c.status === "look" || c.status === "optional");
 	const passing = checks.filter((c) => c.status === "ok" || c.status === "info");
 	const look = needsLook(checks);
@@ -321,14 +330,26 @@ export function checksPage(snap: Snapshot | null, connection: Connection | null,
 				: `${look === 1 ? "One thing needs" : `${look} things need`} a look. Optional items are suggestions you can leave as they are.`,
 	});
 	if (open.length > 0) {
-		blocks.push({ type: "table", block_id: "open", page_action_id: "noop", columns: CHECK_COLUMNS, rows: open.map((c) => checkRow(c, connection)) });
+		blocks.push({ type: "table", block_id: "open", page_action_id: "noop", columns: checkColumns(!!hide), rows: open.map((c) => checkRow(c, connection, hide)) });
 	}
 	if (passing.length > 0) {
 		blocks.push({
 			type: "accordion",
 			label: `Passing and for your information (${passing.length})`,
 			default_open: open.length === 0,
-			blocks: [{ type: "table", block_id: "passing", page_action_id: "noop", columns: CHECK_COLUMNS, rows: passing.map((c) => checkRow(c, connection)) }],
+			blocks: [{ type: "table", block_id: "passing", page_action_id: "noop", columns: checkColumns(!!hide), rows: passing.map((c) => checkRow(c, connection, hide)) }],
+		});
+	}
+	if (hiddenChecks.length > 0) {
+		const show = canManage ? { action_id: "unhide_check", label: "Show" } : undefined;
+		blocks.push({
+			type: "accordion",
+			label: `Hidden on this site (${hiddenChecks.length})`,
+			default_open: false,
+			blocks: [
+				{ type: "context", text: "An administrator hid these. They don't count in the dashboard widget." },
+				{ type: "table", block_id: "hidden", page_action_id: "noop", columns: checkColumns(!!show), rows: hiddenChecks.map((c) => checkRow(c, connection, show)) },
+			],
 		});
 	}
 	const gaps: Array<[keyof Snapshot["gaps"], Area]> = [
@@ -645,7 +666,7 @@ function gapBanner(area: Area, gap: "missing" | "error"): Block {
 		: { type: "banner", variant: "alert", title: `${AREA_TEXT[area].what}: couldn't load`, description: "Edge Watch will try again at the next refresh." };
 }
 
-export function widget(snap: Snapshot | null, connection: Connection | null, lastError: LastError | null, canManage = true): BlockResponse {
+export function widget(snap: Snapshot | null, connection: Connection | null, lastError: LastError | null, canManage = true, hidden: string[] = []): BlockResponse {
 	if (!connection) {
 		return {
 			blocks: [
@@ -660,7 +681,7 @@ export function widget(snap: Snapshot | null, connection: Connection | null, las
 			type: "stats",
 			items: [
 				{ label: "Blocked, 24 h", value: n(snap.day.blocked) },
-				{ label: "Checks to look at", value: needsLook(buildChecks(snap, connection)) },
+				{ label: "Checks to look at", value: needsLook(buildChecks(snap, connection).filter((c) => !hidden.includes(c.id))) },
 			],
 		});
 	}

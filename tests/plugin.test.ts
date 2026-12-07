@@ -397,3 +397,115 @@ describe("roles", () => {
 		expect(denied).toBe(true);
 	});
 });
+
+describe("hiding checks", () => {
+	async function connected() {
+		const h = await makeHost();
+		await queueConnectOk(h);
+		await h.admin.submit("/settings", "connect", { apiToken: TOKEN }, { user: ADMIN });
+		h.http.clear();
+		return h;
+	}
+
+	it("lets an Admin hide a check, which then stops counting in the widget, and show it again", async () => {
+		const h = await connected();
+		const before = text(await h.admin.loadPage("/checks", { user: ADMIN }));
+		expect(before).toContain('"action_id":"hide_check"');
+		expect(text(await h.admin.loadWidget("summary", { user: ADMIN }))).toContain('"value":2');
+
+		const res = await h.admin.act("/checks", "hide_check", { user: ADMIN, value: "cf:spf_record_too_many_lookups" });
+		assertValid(res);
+		const t = text(res);
+		expect(t).toContain("Hidden on this site (1)");
+		expect(t).toContain("One thing needs a look");
+		expect(t).toContain('"action_id":"unhide_check"');
+		expect(await h.inspect.kv.get("state:hiddenChecks")).toEqual(["cf:spf_record_too_many_lookups"]);
+		expect(text(await h.admin.loadWidget("summary", { user: ADMIN }))).toContain('"value":1');
+
+		const back = text(await h.admin.act("/checks", "unhide_check", { user: ADMIN, value: "cf:spf_record_too_many_lookups" }));
+		expect(back).not.toContain("Hidden on this site");
+		expect(back).toContain("2 things need a look");
+		expect(h.http.requests()).toHaveLength(0);
+	});
+
+	it("keeps hidden checks across Disconnect (a site preference)", async () => {
+		const h = await connected();
+		await h.admin.act("/checks", "hide_check", { user: ADMIN, value: "hsts" });
+		await h.admin.act("/settings", "disconnect", { user: ADMIN });
+		expect(await h.inspect.kv.get("state:hiddenChecks")).toEqual(["hsts"]);
+	});
+
+	it("ignores ids that aren't check ids", async () => {
+		const h = await connected();
+		await h.admin.act("/checks", "hide_check", { user: ADMIN, value: "<script>" });
+		await h.admin.act("/checks", "hide_check", { user: ADMIN, value: { evil: true } });
+		expect(await h.inspect.kv.get("state:hiddenChecks")).toBeFalsy();
+	});
+
+	it("doesn't let Editors hide or show checks", async () => {
+		const h = await connected();
+		const page = text(await h.admin.loadPage("/checks", { user: EDITOR }));
+		expect(page).not.toContain("hide_check");
+		await h.admin.act("/checks", "hide_check", { user: EDITOR, value: "hsts" });
+		expect(await h.inspect.kv.get("state:hiddenChecks")).toBeFalsy();
+		await h.admin.act("/checks", "hide_check", { user: ADMIN, value: "hsts" });
+		const ed = text(await h.admin.loadPage("/checks", { user: EDITOR }));
+		expect(ed).toContain("Hidden on this site (1)");
+		expect(ed).not.toContain("unhide_check");
+	});
+});
+
+describe("MCP tools", () => {
+	async function call(h: PluginRuntimeTestHost, route: string, body: unknown, user = EDITOR) {
+		const res = await h.actions.routes.request(route, { method: "POST", body, user, headers: { "X-EmDash-Request": "1" } });
+		const json = (await res.json()) as Record<string, any>;
+		return { status: res.status, data: (json.data ?? json) as Record<string, any> };
+	}
+
+	it("security_summary says when Edge Watch isn't connected", async () => {
+		const h = await makeHost();
+		const r = await call(h, "summary", {});
+		expect(r.status).toBe(200);
+		expect(r.data.connected).toBe(false);
+	});
+
+	it("security_summary returns counts, kinds and visible checks from the cache only", async () => {
+		const h = await makeHost();
+		await queueConnectOk(h);
+		await h.admin.submit("/settings", "connect", { apiToken: TOKEN }, { user: ADMIN });
+		await h.admin.act("/checks", "hide_check", { user: ADMIN, value: "hsts" });
+		h.http.clear();
+		const r = await call(h, "summary", {});
+		expect(r.data.domain).toBe("suncevatrpeza.com");
+		expect(r.data.last7days.blocked).toBeGreaterThan(0);
+		expect(r.data.blockedByKind.length).toBeGreaterThan(0);
+		expect(r.data.checks.some((c: { id: string }) => c.id === "cf:spf_record_too_many_lookups")).toBe(true);
+		expect(r.data.checks.some((c: { id: string }) => c.id === "hsts")).toBe(false);
+		expect(r.data.hiddenChecks).toBe(1);
+		expect(JSON.stringify(r.data)).not.toContain(TOKEN);
+		expect(h.http.requests()).toHaveLength(0);
+	});
+
+	it("lookup_ray explains a blocked request and rejects non-Ray input without calling Cloudflare", async () => {
+		const h = await makeHost();
+		await queueConnectOk(h);
+		await h.admin.submit("/settings", "connect", { apiToken: TOKEN }, { user: ADMIN });
+		h.http.clear();
+		const bad = await call(h, "ray", { rayId: "hello" });
+		expect(bad.data.error).toBe("not_a_ray_id");
+		expect(h.http.requests()).toHaveLength(0);
+
+		await h.http.respond(`${API}/graphql`, rayHit());
+		const r = await call(h, "ray", { rayId: "a664123a9f520881-LJU" });
+		expect(r.data.found).toBe(true);
+		expect(r.data.blocked).toBe(true);
+		expect(r.data.what).toContain("Cloudflare Managed Rules");
+		expect(r.data.advice).toContain("most likely a scanner");
+	});
+
+	it("refuses Authors, like the admin pages", async () => {
+		const h = await makeHost();
+		const r = await call(h, "summary", {}, AUTHOR);
+		expect(r.status).toBe(403);
+	});
+});

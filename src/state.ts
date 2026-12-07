@@ -9,6 +9,8 @@ export const K = {
 	pending: "state:pending",
 	lastError: "state:lastError",
 	snapshot: "cache:snapshot",
+	/** Check ids an Admin chose to hide on this site. Kept on Disconnect: it is a site preference. */
+	hidden: "state:hiddenChecks",
 } as const;
 
 export interface Connection {

@@ -9,4 +9,6 @@ First release.
 - **Overview:** exact blocked and challenged counts; the last 7 days sorted into requests to the EmDash admin/login/API, probes for software the site doesn't run, known attacks and other; top paths, rules and countries; latest blocks with Ray IDs.
 - **Checks:** Cloudflare Security Insights in plain words, plus SSL mode, Always Use HTTPS, minimum TLS, HSTS and EmDash-specific checks, each linking to the right Cloudflare dashboard page.
 - **Dashboard widget** with blocks in the last 24 hours and checks that need a look.
+- **Hide a check** that doesn't apply to your site (Administrators); hidden checks stay listed and stop counting in the widget.
+- **MCP tools** `security_summary` and `lookup_ray` for AI assistants, off until an Administrator enables them for the site.
 - Editors can read and look up Ray IDs; only Administrators can connect or change settings.
