@@ -57,8 +57,8 @@
 		"@emdash-cms/plugin-cli": "0.13.9",
 		"@emdash-cms/plugin-test": "^0.2.6",
 		"emdash": "^1.0.0",
-		"typescript": "^5.9.0",
-		"vitest": "^4.1.0"
+		"typescript": "^7.0.2",
+		"vitest": "^5.1.2"
 	},
 	"dependencies": {
 		"zod": "^4.6.7"
