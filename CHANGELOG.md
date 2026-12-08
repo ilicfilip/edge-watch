@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1 (2026-12-08)
+
+- Screenshots show example.com instead of the test site's domain. No code changes.
+
 ## 0.1.0 (2026-12-08)
 
 First release.
