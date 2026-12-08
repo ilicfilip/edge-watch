@@ -27,7 +27,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run validate
-      - run: npm run typecheck
-      # Tests import dist/manifest.json, so build first.
+      # Typecheck and tests import dist/manifest.json, so build first.
       - run: npm run build
+      - run: npm run typecheck
       - run: npm test
