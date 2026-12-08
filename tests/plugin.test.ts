@@ -41,7 +41,7 @@ afterEach(async () => {
 	delete env.EMDASH_ENCRYPTION_KEY;
 });
 
-async function makeHost(url = "https://suncevatrpeza.com") {
+async function makeHost(url = "https://example.com") {
 	host = await createPluginRuntimeTestHost({ site: { url, name: "Test" } });
 	return host;
 }
@@ -104,11 +104,11 @@ describe("settings: connect flow", () => {
 	});
 
 	it("connects, detects the zone from the site URL, stores the token encrypted and fills the cache", async () => {
-		const h = await makeHost("https://www.suncevatrpeza.com");
+		const h = await makeHost("https://www.example.com");
 		await queueConnectOk(h);
 		const res = await h.admin.submit("/settings", "connect", { apiToken: TOKEN }, { user: ADMIN });
 		assertValid(res);
-		expect(res.toast?.message).toBe("Connected to suncevatrpeza.com");
+		expect(res.toast?.message).toBe("Connected to example.com");
 		expect(text(res)).toContain("found from the site address");
 		expect(text(res)).not.toContain(TOKEN);
 
@@ -133,10 +133,10 @@ describe("settings: connect flow", () => {
 
 	it("asks which domain to use when the site URL matches none of the token's zones", async () => {
 		const h = await makeHost("http://localhost:4321");
-		await h.http.respond(`${API}/zones?per_page=50&status=active`, zonesFree(["suncevatrpeza.com", "ilic.sh"]));
+		await h.http.respond(`${API}/zones?per_page=50&status=active`, zonesFree(["example.com", "example.org"]));
 		const res = await h.admin.submit("/settings", "connect", { apiToken: TOKEN }, { user: ADMIN });
 		expect(text(res)).toContain("Choose your domain");
-		expect(text(res)).toContain("ilic.sh");
+		expect(text(res)).toContain("example.org");
 
 		await h.http.respond(`${API}/graphql`, gqlZoneTag());
 		await h.http.respond(`${API}/zones/${ZONE_ID}/security-center/insights?per_page=1`, insights());
@@ -145,7 +145,7 @@ describe("settings: connect flow", () => {
 		await h.http.respond(`${API}/zones/${ZONE_ID}/bot_management`, ok({}));
 		await queueRefresh(h);
 		const chosen = await h.admin.submit("/settings", "choose_zone", { zoneId: ZONE_ID }, { user: ADMIN });
-		expect(chosen.toast?.message).toBe("Connected to suncevatrpeza.com");
+		expect(chosen.toast?.message).toBe("Connected to example.com");
 		expect(text(chosen)).toContain("chosen by you");
 	});
 
@@ -153,7 +153,7 @@ describe("settings: connect flow", () => {
 		const h = await makeHost("http://localhost:4321");
 		await queueConnectOk(h);
 		const res = await h.admin.submit("/settings", "connect", { apiToken: TOKEN }, { user: ADMIN });
-		expect(res.toast?.message).toBe("Connected to suncevatrpeza.com");
+		expect(res.toast?.message).toBe("Connected to example.com");
 		expect(text(res)).toContain("the only domain this token can see");
 	});
 
@@ -223,7 +223,7 @@ describe("refresh", () => {
 });
 
 describe("overview: why was this blocked", () => {
-	async function connected(url = "https://suncevatrpeza.com") {
+	async function connected(url = "https://example.com") {
 		const h = await makeHost(url);
 		await queueConnectOk(h);
 		await h.admin.submit("/settings", "connect", { apiToken: TOKEN }, { user: ADMIN });
@@ -317,7 +317,7 @@ describe("checks", () => {
 		const t = text(res);
 		expect(t).toContain("2 things need a look");
 		expect(t).toContain("Your SPF email record needs too many lookups");
-		expect(t).toContain("include:suncevatrpeza.com."); // deduped offending text
+		expect(t).toContain("include:example.com."); // deduped offending text
 		expect(t).toContain("Brand new finding"); // unknown class: humanized
 		expect(t).toContain("Turn on the new thing."); // Cloudflare's first sentence
 		expect(t).not.toContain("It helps a lot");
@@ -328,7 +328,7 @@ describe("checks", () => {
 		expect(t).toContain("Encryption to your server: Full (strict)");
 		expect(t).toContain("No custom rule for EmDash paths");
 		expect(t).toContain("AI crawlers are allowed");
-		expect(t).toContain("https://dash.cloudflare.com/acc1/suncevatrpeza.com/dns/records");
+		expect(t).toContain("https://dash.cloudflare.com/acc1/example.com/dns/records");
 		// order: the first status badge is "Needs a look"
 		expect(t.indexOf("Needs a look")).toBeLessThan(t.indexOf('"status":"Optional"'));
 		expect(h.http.requests()).toHaveLength(0);
@@ -357,7 +357,7 @@ describe("roles", () => {
 		expect(text(o)).not.toContain("refresh_now");
 		expect(text(o)).not.toContain('"path":"/settings"');
 
-		expect(text(await h.admin.loadPage("/checks", { user: EDITOR }))).toContain("Checks · suncevatrpeza.com");
+		expect(text(await h.admin.loadPage("/checks", { user: EDITOR }))).toContain("Checks · example.com");
 
 		await h.http.respond(`${API}/graphql`, rayHit());
 		const r = await h.admin.submit("/overview", "lookup_ray", { ray: "a664123a9f520881" }, { user: EDITOR });
@@ -476,7 +476,7 @@ describe("MCP tools", () => {
 		await h.admin.act("/checks", "hide_check", { user: ADMIN, value: "hsts" });
 		h.http.clear();
 		const r = await call(h, "summary", {});
-		expect(r.data.domain).toBe("suncevatrpeza.com");
+		expect(r.data.domain).toBe("example.com");
 		expect(r.data.last7days.blocked).toBeGreaterThan(0);
 		expect(r.data.blockedByKind.length).toBeGreaterThan(0);
 		expect(r.data.checks.some((c: { id: string }) => c.id === "cf:spf_record_too_many_lookups")).toBe(true);

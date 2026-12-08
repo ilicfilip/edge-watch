@@ -9,7 +9,7 @@ export const json = (body: unknown, status = 200) =>
 
 export const ok = (result: unknown) => json({ success: true, errors: [], result });
 
-export const zonesFree = (names = ["suncevatrpeza.com"]) =>
+export const zonesFree = (names = ["example.com"]) =>
 	ok(names.map((name, i) => ({ id: i === 0 ? ZONE_ID : `zone${i}`, name, plan: { legacy_id: "free" }, account: { id: "acc1" } })));
 
 export const invalidToken = () => json({ success: false, errors: [{ code: 1000, message: "Invalid API Token" }], result: null }, 401);
@@ -70,18 +70,18 @@ export const insights = () =>
 		page: 1,
 		per_page: 50,
 		issues: [
-			{ issue_class: "manage_bot_fight_mode", issue_type: "configuration_suggestion", severity: "Moderate", subject: "suncevatrpeza.com", since: "2026-04-23T23:21:06Z" },
-			{ issue_class: "security_txt_not_enabled", issue_type: "configuration_suggestion", severity: "Low", subject: "suncevatrpeza.com", since: "2026-04-10T22:24:21Z" },
+			{ issue_class: "manage_bot_fight_mode", issue_type: "configuration_suggestion", severity: "Moderate", subject: "example.com", since: "2026-04-23T23:21:06Z" },
+			{ issue_class: "security_txt_not_enabled", issue_type: "configuration_suggestion", severity: "Low", subject: "example.com", since: "2026-04-10T22:24:21Z" },
 			{
 				issue_class: "spf_record_too_many_lookups",
 				issue_type: "email_security",
 				severity: "Low",
-				subject: "suncevatrpeza.com",
+				subject: "example.com",
 				since: "2026-04-10T22:24:21Z",
 				resolve_text: "",
-				payload: { offending_text: "include:suncevatrpeza.com include:suncevatrpeza.com" },
+				payload: { offending_text: "include:example.com include:example.com" },
 			},
-			{ issue_class: "brand_new_finding", issue_type: "configuration_suggestion", severity: "Moderate", subject: "suncevatrpeza.com", since: "2026-12-01T00:00:00Z", resolve_text: "Turn on the new thing. It helps a lot." },
+			{ issue_class: "brand_new_finding", issue_type: "configuration_suggestion", severity: "Moderate", subject: "example.com", since: "2026-12-01T00:00:00Z", resolve_text: "Turn on the new thing. It helps a lot." },
 		],
 	});
 
